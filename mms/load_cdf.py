@@ -75,7 +75,7 @@ def load_cdf(filenames, varformat=None, get_support_data=False,
         print("Invalid filenames input.")
         return (output_table, metadata)  # These will be empty a dictionaries at this time.
 
-    var_type = ['data']
+    var_type = ['data', 'metadata']
     if varformat is None:
         varformat = ".*"
     if get_support_data:
