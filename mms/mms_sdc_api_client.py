@@ -313,7 +313,12 @@ class MMS_SDC_API_CLIENT:
             data_root = self.mirror_root
         else:
             data_root = self.data_root
-        
+
+        # Ancillary files have no mode/level and use their own layout and
+        # names, so construct_path (science CDFs only) cannot build them.
+        if self.data_type == 'ancillary':
+            return self._local_ancillary_files(data_root)
+
         # If no start or end date have been defined,
         #   - Start at beginning of mission
         #   - End at today's date
@@ -433,6 +438,40 @@ class MMS_SDC_API_CLIENT:
         
         return path
     
+    def _local_ancillary_files(self, data_root):
+        """Find locally cached ancillary files (offline / no_update mode).
+
+        Looks in the layout DownloadFile writes to (see ancillaryname2path):
+            <data_root>/ancillary/<sc>/<product>/<SC>_<PRODUCT>_<YYYYDDD>_<YYYYDDD>.V<nn>
+        Only the newest version of each file is returned.  Time filtering
+        is left to Search(), as for science files.
+        """
+        anc_root = os.path.join(data_root, 'ancillary')
+
+        if self.sc is None:
+            sc_ids = sorted(os.path.basename(p) for p in glob.glob(os.path.join(anc_root, 'mms[1-4]')))
+        else:
+            sc_ids = [self.sc] if isinstance(self.sc, str) else list(self.sc)
+
+        if self.anc_product is None:
+            products = sorted({os.path.basename(p) for sc in sc_ids
+                               for p in glob.glob(os.path.join(anc_root, sc.lower(), '*'))})
+        else:
+            products = [self.anc_product] if isinstance(self.anc_product, str) else list(self.anc_product)
+
+        newest = {}
+        for sc in sc_ids:
+            for product in products:
+                pattern = os.path.join(anc_root, sc.lower(), product.lower(),
+                                       sc.upper() + '_' + product.upper() + '_*_*.V*')
+                for path in glob.glob(pattern):
+                    stem, version = path.rsplit('.V', 1)
+                    if stem not in newest or version > newest[stem].rsplit('.V', 1)[1]:
+                        newest[stem] = path
+
+        return sorted(newest.values())
+
+
     def ancillaryname2path(self, filename):
         """Convert remote file name to local file name. (Ancillary data)
         

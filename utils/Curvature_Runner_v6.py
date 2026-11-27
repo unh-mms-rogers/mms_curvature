@@ -165,7 +165,7 @@ def calc_plasma_beta(fpidata, fpirate, t_master, Bmag_0):
     beta_e     = P_elec / P_mag
     beta_total = (P_ion + P_elec) / P_mag
 
-    return beta_i, beta_e, beta_total
+    return beta_i, beta_e, beta_total, ni, ne
 
 
 def calc_perp_ion_velocity(fpidata, fpirate, t_master, bm_0):
@@ -545,7 +545,7 @@ def combine_uncertainties(r_uncertainty_grad_n, r_uncertainty_curve, r_uncertain
 
 def build_dataframe(t_master, curve_0, sum_uncertainty_curve, bm_0, Bmag_0, r_i, r_e,
                     curl_0, sum_uncertainty_curl, div_0, sum_uncertainty_div,
-                    uncertainty_rb_ratio_n, beta_i, beta_e, beta_total, v_perp_i,
+                    uncertainty_rb_ratio_n, beta_i, beta_e, beta_total, ni, ne, v_perp_i,
                     sanity_flags):
     '''
     Build the output pandas DataFrame from all computed quantities.
@@ -566,6 +566,8 @@ def build_dataframe(t_master, curve_0, sum_uncertainty_curve, bm_0, Bmag_0, r_i,
     beta_i:                 ion plasma beta array (n,)
     beta_e:                 electron plasma beta array (n,)
     beta_total:             total plasma beta array (n,)
+    ni:                     ion density averaged across all active FPI
+    ne:                     electron density averaged across all active FPI
     v_perp_i:               magnitude of perpendicular ion bulk velocity in km/s (n,)
     sanity_flags:           int8 array (n,) from mms_Grad; 0=pass, 1=divB fail,
                             2=curlB fail, 3=both fail
@@ -615,6 +617,8 @@ def build_dataframe(t_master, curve_0, sum_uncertainty_curve, bm_0, Bmag_0, r_i,
         'beta_i':           beta_i,
         'beta_e':           beta_e,
         'beta_total':       beta_total,
+        'n_i':              ni,
+        'n_e':              ne,
         '|v_perp_i|(km/s)': v_perp_i[0],
         'v_perp_x':         v_perp_i[1].take(0, axis=1),
         'v_perp_y':         v_perp_i[1].take(1, axis=1),
@@ -705,7 +709,7 @@ def main():
 
     ####################################################
     # Default parameters
-    trange     = ['2018-07-10', '2018-07-11']
+    trange     = ['2017-06-01', '2017-07-01']
     data_rate  = 'srvy'
     prefix     = "~/Work/v6.2/CurveGSM_"
     suffix     = "_v6.2"
@@ -762,7 +766,7 @@ def main():
     r_e = r_e / 1000   # Convert from meters to km
 
     print("Calculating plasma beta...")
-    beta_i, beta_e, beta_total = calc_plasma_beta(fpidata=fpidata, fpirate=fpirate,
+    beta_i, beta_e, beta_total, ni, ne = calc_plasma_beta(fpidata=fpidata, fpirate=fpirate,
                                                    t_master=t_master, Bmag_0=Bmag_0)
 
     print("Calculating perpendicular ion velocity...")
@@ -805,7 +809,7 @@ def main():
     curvedf = build_dataframe(
         t_master, curve_0, sum_uncertainty_curve, bm_0, Bmag_0, r_i, r_e,
         curl_0, sum_uncertainty_curl, div_0, sum_uncertainty_div, uncertainty_rb_ratio_n,
-        beta_i, beta_e, beta_total, v_perp_i, sanity_flags)
+        beta_i, beta_e, beta_total, ni, ne, v_perp_i, sanity_flags)
 
     save_results(curvedf, filename, save_csv=save_csv, save_h5=save_h5)
 
